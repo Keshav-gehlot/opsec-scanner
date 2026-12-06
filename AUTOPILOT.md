@@ -1,0 +1,10 @@
+# AUTOPILOT — OPSEC Scanner
+## Queue
+- [x] 1. Short human passwords: keep low-entropy `password=` values that look human-chosen (reduced severity 5.0, with a note) instead of dropping them as placeholders; placeholder detection; tests and README.
+- [ ] 2. Show the `note` field (e.g. "low-entropy human password") in the HTML, JSON and SARIF reports so users see why severity is reduced.
+- [ ] 3. Fuzzy identity correlation: match name and handle variants (case, separators, digits, transliteration) across findings, with tests for false merges.
+- [ ] 4. Document the risk-weight calibration (base severities, identity multiplier, exposure factor) in docs/RISK_CALIBRATION.md with worked examples taken from the tests.
+- [ ] 5. Port unique features from the legacy repos OPSEC_leak_scanner, opsec-scan and opsec-scanning (read only; list what each has that this repo lacks, then port one at a time); tell Keshav when each is safe to archive.
+- [ ] 6. Local mypy run fails on numpy 2.x stubs with `python_version = "3.10"` (CI runs mypy on 3.12 only); pin or adjust the mypy config so it passes locally too.
+## Run log
+- 2026-12-07 (IST) · app · short human passwords kept at severity 5.0 with a note; placeholder detection (template markers, bare placeholder words, sequences); 15 new tests; README · see git log · tests: pass (173 passed, 1 skipped; mypy --python-version 3.12 clean; 3 of 3 mutations of the new branch caught) · skills: engineering:testing-strategy, anthropic-skills:ponytail · next: 2 · blockers: none

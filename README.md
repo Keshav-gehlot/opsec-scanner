@@ -119,6 +119,7 @@ Rules live in `opsec_scanner/rules/patterns.yaml` (shipped with the package; poi
 The scanner also supports:
 
 - Shannon-entropy gating for likely random secrets;
+- short human passwords: a `password=`/`passwd=`/`pwd=` value that fails the entropy gate but looks like a password a person chose (at least 8 characters, two character classes, not a placeholder such as `changeme` or `password123`) is still reported, at severity 5.0 with the note "low-entropy human password";
 - allowlisted findings and paths through `opsec_scanner/rules/allowlist.yaml` (or your own file via the config's `allowlist:` key);
 - identity correlation against names, aliases, email addresses, domains, handles, and optional locations;
 - finding deduplication across repeated appearances.

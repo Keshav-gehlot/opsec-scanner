@@ -23,7 +23,7 @@ import os
 
 import yaml
 
-from opsec_scanner.analysis.entropy import calculate_entropy, is_high_entropy
+from opsec_scanner.analysis.entropy import calculate_entropy, is_high_entropy, looks_like_human_password
 from opsec_scanner.models import RawFinding
 
 def _rules_dir() -> Path:
@@ -91,6 +91,7 @@ class ScannedMatch:
     base_severity: float
     matched_text: str
     entropy_score: float | None = None  # populated only if the rule required an entropy check
+    note: str | None = None  # e.g. "low-entropy human password", explains a reduced severity
 
 
 # ---------------------------------------------------------------------------
@@ -214,6 +215,14 @@ def load_rules(path: Path | str | None = None) -> list[Rule]:
     return rules
 
 
+# A password-type key at the start of a match (password=, passwd:, pwd=).
+PASSWORD_KEY = re.compile(r"(?i)\s*(?:password|passwd|pwd)\s*[:=]")
+# ponytail: one fixed severity for kept human passwords (below the rule's 7.0
+# because the value may still be a test fixture); make it configurable if
+# users report the level is wrong.
+HUMAN_PASSWORD_SEVERITY = 5.0
+
+
 def scan_findings(
     findings: list[RawFinding],
     rules: list[Rule] | None = None,
@@ -267,23 +276,32 @@ def scan_findings(
             entropy_subject = m.group(1) if rule.requires_entropy_check and m.lastindex else matched_text
 
             entropy_score = None
+            severity = rule.base_severity
+            note = None
             if rule.requires_entropy_check:
                 entropy_score = calculate_entropy(entropy_subject)
                 if not is_high_entropy(entropy_subject, threshold=entropy_threshold):
-                    # Low entropy on a "generic key=value" style rule usually
-                    # means a placeholder/test value — downgrade by skipping,
-                    # rather than dropping the finding, we simply don't emit
-                    # a match at full severity here.
-                    continue
+                    # Low entropy usually means a placeholder/test value, so
+                    # the match is dropped. Exception: a password-type key
+                    # whose value looks like a password a person chose
+                    # ("hunter22", "Summer2024") is a real leak that entropy
+                    # cannot see; keep it at reduced severity.
+                    if (PASSWORD_KEY.match(matched_text)
+                            and looks_like_human_password(entropy_subject)):
+                        severity = min(rule.base_severity, HUMAN_PASSWORD_SEVERITY)
+                        note = "low-entropy human password"
+                    else:
+                        continue
 
             matches.append(
                 ScannedMatch(
                     finding=finding,
                     rule_id=rule.id,
                     category=rule.category,
-                    base_severity=rule.base_severity,
+                    base_severity=severity,
                     matched_text=matched_text,
                     entropy_score=entropy_score,
+                    note=note,
                 )
             )
 
