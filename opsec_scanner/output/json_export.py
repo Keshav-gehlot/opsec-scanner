@@ -35,6 +35,7 @@ def export_json(scored: list[ScoredFinding], output_path: str | Path, reveal: bo
                 "matched_text": s.match.matched_text if reveal else _REDACTED_PLACEHOLDER,
                 "matched_text_length": len(s.match.matched_text),
                 "base_severity": s.match.base_severity,
+                "note": s.match.note,  # why severity was reduced, e.g. "low-entropy human password"
                 "entropy_score": s.match.entropy_score,
                 "identity_confidence": s.identity_confidence,
                 "identity_reason": s.identity_reason,
