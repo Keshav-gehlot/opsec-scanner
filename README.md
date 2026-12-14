@@ -121,7 +121,7 @@ The scanner also supports:
 - Shannon-entropy gating for likely random secrets;
 - short human passwords: a `password=`/`passwd=`/`pwd=` value that fails the entropy gate but looks like a password a person chose (at least 8 characters, two character classes, not a placeholder such as `changeme` or `password123`) is still reported, at severity 5.0 with the note "low-entropy human password", which is shown in the HTML report ("Severity note" row), the JSON export (`note`, null when absent) and SARIF (`properties.note` and appended to the message);
 - allowlisted findings and paths through `opsec_scanner/rules/allowlist.yaml` (or your own file via the config's `allowlist:` key);
-- identity correlation against names, aliases, email addresses, domains, handles, and optional locations;
+- identity correlation against names, aliases, email addresses, domains, handles, and optional locations; names and handles also match when written differently (case, separators, digits, accents: `Keshav Gehlot` ↔ `keshav_gehlot99`, `KeshavGehlot`, `keshav.gehlot@…`) at confidence ×1.3, between a direct match (×1.5) and a domain match (×1.2). Variants match whole words only; identities under 4 letters never match fuzzily, and joining or splitting words (`nightowldev` ↔ `Night Owl Dev`) needs 8+ letters, so `Ann Abel` does not merge with `annabel`;
 - finding deduplication across repeated appearances.
 
 A malformed custom regex is skipped with a warning, while corrupt core rules/configuration fail cleanly to avoid a false-clean result.
@@ -584,7 +584,7 @@ Important operational rules:
 
 - Public-web/social crawling is not part of the current local-first CLI.
 - Public exposure detection is heuristic unless the caller supplies `--public-repo`.
-- Identity correlation is primarily exact/substring matching rather than full NLP/NER.
+- Identity correlation is primarily exact/substring matching plus a guarded variant tier, rather than full NLP/NER; no edit-distance or phonetic matching (`Gehlot` vs `Gehlott`), and non-Latin scripts are not transliterated.
 - Entropy is a useful signal but cannot perfectly distinguish short human passwords from real high-entropy secrets.
 - OCR can corrupt characters and cause tight-format patterns to miss a finding.
 - Risk weights are fixture-calibrated and should be reviewed against real workloads. Without an identity-profile match a real credential scores MEDIUM at most; `--verify-secrets` escalates live ones to CRITICAL.

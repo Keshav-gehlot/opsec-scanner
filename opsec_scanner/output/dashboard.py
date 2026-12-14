@@ -497,7 +497,7 @@ def _build_html(scored: list[ScoredFinding], mode: str = "interactive", scan_sta
 
     <footer class="methodology">
       <p><code>risk_score = base_severity × identity_confidence × exposure_weight</code>, clamped to 10.0.
-      Identity confidence reflects correlation against the target profile (direct match, domain match, GPS proximity,
+      Identity confidence reflects correlation against the target profile (direct match, name/handle variant, domain match, GPS proximity,
       or generic/uncorrelated). Exposure reflects whether a finding sits in current history, an archived/dangling
       commit, or is confirmed public via <code>--public-repo</code>. {interactive_notice}</p>
     </footer>
