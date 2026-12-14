@@ -101,6 +101,11 @@ def _entry_html(index: int, s: ScoredFinding, mode: str) -> str:
         if s.match.entropy_score is not None
         else ""
     )
+    note_row = (
+        f'<div class="field field-severity-note"><span class="field-label">Severity note</span><span class="field-value">{_esc(s.match.note)}</span></div>'
+        if s.match.note
+        else ""
+    )
 
     from opsec_scanner.analysis.patterns import remediation_for
 
@@ -126,6 +131,7 @@ def _entry_html(index: int, s: ScoredFinding, mode: str) -> str:
           <div class="field"><span class="field-label">Identity confidence</span><span class="field-value">×{s.identity_confidence}</span></div>
           <div class="field"><span class="field-label">Exposure</span><span class="field-value">{s.exposure_level.value.replace('_', ' ')}</span></div>
           {entropy_row}
+          {note_row}
         </div>
 
         <p class="entry-note">{reason}</p>
@@ -491,7 +497,7 @@ def _build_html(scored: list[ScoredFinding], mode: str = "interactive", scan_sta
 
     <footer class="methodology">
       <p><code>risk_score = base_severity × identity_confidence × exposure_weight</code>, clamped to 10.0.
-      Identity confidence reflects correlation against the target profile (direct match, domain match, GPS proximity,
+      Identity confidence reflects correlation against the target profile (direct match, name/handle variant, domain match, GPS proximity,
       or generic/uncorrelated). Exposure reflects whether a finding sits in current history, an archived/dangling
       commit, or is confirmed public via <code>--public-repo</code>. {interactive_notice}</p>
     </footer>

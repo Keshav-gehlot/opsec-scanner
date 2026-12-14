@@ -66,6 +66,16 @@ def export_sarif(scored: list[ScoredFinding], output_path: str | Path, reveal: b
         message = (
             f"{s.risk_label} ({s.risk_score:.2f}): {matched_text} — {s.identity_reason}"
         )
+        properties = {
+            "risk_score": s.risk_score,
+            "category": s.match.category,
+            "exposure_level": s.exposure_level.value,
+            "identity_confidence": s.identity_confidence,
+            "occurrence_count": s.match.finding.metadata.get("occurrence_count", 1),
+        }
+        if s.match.note:
+            message += f" (note: {s.match.note})"
+            properties["note"] = s.match.note
 
         results.append(
             {
@@ -79,13 +89,7 @@ def export_sarif(scored: list[ScoredFinding], output_path: str | Path, reveal: b
                         }
                     }
                 ],
-                "properties": {
-                    "risk_score": s.risk_score,
-                    "category": s.match.category,
-                    "exposure_level": s.exposure_level.value,
-                    "identity_confidence": s.identity_confidence,
-                    "occurrence_count": s.match.finding.metadata.get("occurrence_count", 1),
-                },
+                "properties": properties,
             }
         )
 

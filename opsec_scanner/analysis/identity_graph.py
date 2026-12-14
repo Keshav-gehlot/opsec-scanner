@@ -8,21 +8,23 @@ known aliases/emails/domains/handles (and optionally GPS proximity to
 a known home/office location) to produce a confidence multiplier.
 
 This module is intentionally simple string/geo matching rather than
-NLP — spaCy NER is a v2 upgrade once there's a reason to disambiguate
-fuzzy name matches; for now exact/substring matching against a known
-identity set already kills most false positives cheaply.
+NLP: exact/substring matching against a known identity set, plus a
+guarded variant tier (case, separators, digits, accents) for names and
+handles written differently. No edit distance or phonetic matching.
 """
 
 from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from dataclasses import dataclass
 
 from opsec_scanner.config import TargetProfile
 
 # Confidence multiplier tiers — used directly as C_target in the risk formula.
 CONFIDENCE_DIRECT_MATCH = 1.5      # exact match against a known identity string
+CONFIDENCE_VARIANT_MATCH = 1.3    # name/handle variant: case, separators, digits, accents (see _variant_match)
 CONFIDENCE_DOMAIN_MATCH = 1.2      # domain-level match (e.g. email domain matches a known internal domain)
 CONFIDENCE_PROXIMITY_MATCH = 1.3   # GPS within proximity radius of a known home/office coordinate
 CONFIDENCE_GENERIC = 0.5           # no correlation to the target profile at all
@@ -55,6 +57,56 @@ def _extract_gps(raw_text: str) -> tuple[float, float] | None:
         return float(m.group(1)), float(m.group(2))
     except ValueError:
         return None
+
+
+# Letters NFKD does not decompose into an ASCII base letter.
+_TRANSLIT = str.maketrans({"ß": "ss", "æ": "ae", "Æ": "AE", "ø": "o", "Ø": "O", "ł": "l", "Ł": "L",
+                           "đ": "d", "Đ": "D", "ı": "i", "œ": "oe", "Œ": "OE", "þ": "th", "Þ": "TH"})
+# Upper-case run before a capitalised word, a (capitalised) lower-case word, or a trailing upper-case run.
+# Digits and every non-letter act as separators, so "Keshav_Gehlot99" -> ["Keshav", "Gehlot"].
+_TOKEN_RE = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+")
+
+VARIANT_MIN_LEN = 4             # shorter identities ("sam", "kg") only match directly
+VARIANT_RESPLIT_MIN_LEN = 8     # joining/splitting tokens ("keshavgehlot" <-> "Keshav Gehlot") needs a long key
+
+
+def _name_tokens(text: str) -> list[str]:
+    """Lower-case ASCII word tokens: accents stripped, camelCase split, digits and separators dropped."""
+    ascii_text = unicodedata.normalize("NFKD", text.translate(_TRANSLIT)).encode("ascii", "ignore").decode()
+    return [t.lower() for t in _TOKEN_RE.findall(ascii_text)]
+
+
+def _variant_match(identity_str: str, text_tokens: list[str]) -> bool:
+    """
+    True when a run of consecutive tokens in the finding spells the identity once case,
+    separators, digits and accents are ignored: "Keshav Gehlot" matches "keshav_gehlot99",
+    "KeshavGehlot", "keshav.gehlot@mail.com" and "Késhav-Gehlot".
+
+    Guards against false merges: whole tokens only ("sam" never matches "sample"),
+    identities shorter than VARIANT_MIN_LEN never match fuzzily, a match that joins
+    or splits tokens ("Ann Abel" vs "annabel") needs a key of VARIANT_RESPLIT_MIN_LEN+
+    and one side written as a single token, and misaligned re-splits never match.
+    ponytail: no edit distance or phonetic matching (Gehlot vs Gehlott); add when a
+    tested false-merge rate exists for it. Non-Latin scripts are dropped, not transliterated.
+    """
+    id_tokens = _name_tokens(identity_str)
+    key = "".join(id_tokens)
+    if len(key) < VARIANT_MIN_LEN:
+        return False
+    for i in range(len(text_tokens)):
+        joined = ""
+        for j in range(i, len(text_tokens)):
+            joined += text_tokens[j]
+            if len(joined) >= len(key):
+                break
+        if joined != key:
+            continue
+        run = text_tokens[i:j + 1]
+        # Same words, or one side fully joined ("keshavgehlot") with a long key.
+        # A misaligned re-split ("José Ruiz" vs "joser uiz") never matches.
+        if run == id_tokens or (len(key) >= VARIANT_RESPLIT_MIN_LEN and 1 in (len(run), len(id_tokens))):
+            return True
+    return False
 
 
 def match_identity(raw_text: str, profile: TargetProfile) -> IdentityMatchResult:
@@ -92,6 +144,16 @@ def match_identity(raw_text: str, profile: TargetProfile) -> IdentityMatchResult
                     confidence_multiplier=CONFIDENCE_DIRECT_MATCH,
                     reason=f"Direct match against known identity string '{identity_str}'",
                 )
+
+    # Variant match: the same name/handle written differently (case,
+    # separators, digits, accents). Emails/domains are left to the rules above.
+    text_tokens = _name_tokens(raw_text)
+    for identity_str in sorted(identity_strings):
+        if identity_str and "@" not in identity_str and "." not in identity_str and _variant_match(identity_str, text_tokens):
+            return IdentityMatchResult(
+                confidence_multiplier=CONFIDENCE_VARIANT_MATCH,
+                reason=f"Variant match against known identity string '{identity_str}' (case/separators/digits/accents ignored)",
+            )
 
     # Domain-level match: an email or hostname in the finding shares a
     # domain with one of the target's known domains, even if the exact
