@@ -63,8 +63,9 @@ def export_sarif(scored: list[ScoredFinding], output_path: str | Path, reveal: b
         rule_ids_seen.setdefault(s.match.rule_id, _rule_descriptor(s.match.rule_id, s.match.category))
 
         matched_text = s.match.matched_text if reveal else _REDACTED_PLACEHOLDER
+        note_suffix = f" Note: {s.match.note}." if s.match.note else ""
         message = (
-            f"{s.risk_label} ({s.risk_score:.2f}): {matched_text} — {s.identity_reason}"
+            f"{s.risk_label} ({s.risk_score:.2f}): {matched_text} ? {s.identity_reason}{note_suffix}"
         )
 
         results.append(
@@ -85,6 +86,7 @@ def export_sarif(scored: list[ScoredFinding], output_path: str | Path, reveal: b
                     "exposure_level": s.exposure_level.value,
                     "identity_confidence": s.identity_confidence,
                     "occurrence_count": s.match.finding.metadata.get("occurrence_count", 1),
+                    "note": s.match.note,
                 },
             }
         )

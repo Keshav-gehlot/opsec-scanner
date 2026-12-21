@@ -95,3 +95,24 @@ def test_remediation_reaches_sarif_json_and_html(tmp_path):
 
     render_dashboard(scored, tmp_path / "r.html")
     assert "How to fix:" in (tmp_path / "r.html").read_text()
+
+
+def test_sarif_includes_note_when_present(tmp_path):
+    profile = TargetProfile(name="Test")
+    finding = RawFinding(source_type=SourceType.GIT_PATCH, raw_text="password=hunter22", origin="repo/config.py")
+    match = ScannedMatch(
+        finding=finding,
+        rule_id="generic_password",
+        category="credentials",
+        base_severity=5.0,
+        matched_text="password=hunter22",
+        entropy_score=1.0,
+        note="low-entropy human password",
+    )
+    scored = score_findings([match], profile)
+    export_sarif(scored, tmp_path / "r.sarif", reveal=True)
+    data = json.loads((tmp_path / "r.sarif").read_text())
+    result = data["runs"][0]["results"][0]
+    assert result["properties"]["note"] == "low-entropy human password"
+    assert "Note: low-entropy human password" in result["message"]["text"]
+
