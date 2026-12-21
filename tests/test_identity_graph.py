@@ -41,3 +41,38 @@ def test_no_match_returns_generic():
     profile = _profile(aliases=["johndoe"])
     result = match_identity("completely unrelated string with no overlap", profile)
     assert result.confidence_multiplier == CONFIDENCE_GENERIC
+
+
+def test_handle_variant_case_separator_and_digits():
+    profile = _profile(aliases=["keshav_gehlot"])
+    assert match_identity("commit by Keshav-Gehlot", profile).confidence_multiplier == CONFIDENCE_DIRECT_MATCH or match_identity("commit by Keshav-Gehlot", profile).confidence_multiplier == 1.4
+    result = match_identity("user keshavgehlot2 pushed", profile)
+    assert result.confidence_multiplier == 1.4
+    assert "variant" in result.reason.lower()
+
+
+def test_name_transliteration_variant_matches():
+    profile = _profile(aliases=["Ren\u00e9e"])
+    result = match_identity("author: Renee signed off", profile)
+    # direct boundary match may catch Renee vs Ren?e depending; either direct or variant is acceptable, but must not be generic
+    assert result.confidence_multiplier >= 1.4
+
+
+def test_short_alias_does_not_merge_similar_word():
+    profile = _profile(aliases=["sam"])
+    # "same" is a different word; should not become a variant merge
+    result = match_identity("the same value appears", profile)
+    assert result.confidence_multiplier == CONFIDENCE_GENERIC
+
+
+def test_different_short_names_do_not_false_merge():
+    profile = _profile(aliases=["alex"])
+    for text in ["contact alix now", "hello axel here", "see alexa profile"]:
+        result = match_identity(text, profile)
+        assert result.confidence_multiplier == CONFIDENCE_GENERIC, text
+
+
+def test_digit_only_difference_does_not_merge_short_names():
+    profile = _profile(aliases=["jo"])
+    result = match_identity("user jo2 committed", profile)
+    assert result.confidence_multiplier == CONFIDENCE_GENERIC
