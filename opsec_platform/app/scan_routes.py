@@ -568,7 +568,7 @@ def export_scan(
 ):
     scan = _get_scan(db, user, scan_id)
     rows = db.query(Finding).filter(Finding.scan_id == scan.id).order_by(Finding.risk_score.desc()).all()
-    safe_name = "".join(c if c.isalnum() or c in "-_." else "_" for c in scan.target_label)[:60] or "scan"
+    safe_name = "".join(c if c.isalnum() or c in "-_." else "_" for c in str(scan.target_label))[:60] or "scan"
 
     if format == "csv":
         buffer = io.StringIO()
