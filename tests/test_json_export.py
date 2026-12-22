@@ -46,3 +46,24 @@ def test_json_handles_empty_findings(tmp_path):
     data = json.loads(output.read_text())
     assert data["total_findings"] == 0
     assert data["findings"] == []
+
+
+def test_json_includes_note_field(tmp_path):
+    profile = TargetProfile(name="Test")
+    finding = RawFinding(source_type=SourceType.GIT_PATCH, raw_text="password=hunter22", origin="repo/config.py")
+    match = ScannedMatch(
+        finding=finding,
+        rule_id="generic_password",
+        category="credentials",
+        base_severity=5.0,
+        matched_text="password=hunter22",
+        entropy_score=1.0,
+        note="low-entropy human password",
+    )
+    scored = score_findings([match], profile)
+    output = tmp_path / "report.json"
+    export_json(scored, output, reveal=True)
+
+    data = json.loads(output.read_text())
+    assert data["findings"][0]["note"] == "low-entropy human password"
+

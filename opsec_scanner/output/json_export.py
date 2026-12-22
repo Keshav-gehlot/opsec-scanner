@@ -36,6 +36,7 @@ def export_json(scored: list[ScoredFinding], output_path: str | Path, reveal: bo
                 "matched_text_length": len(s.match.matched_text),
                 "base_severity": s.match.base_severity,
                 "entropy_score": s.match.entropy_score,
+                "note": s.match.note,
                 "identity_confidence": s.identity_confidence,
                 "identity_reason": s.identity_reason,
                 "exposure_level": s.exposure_level.value,

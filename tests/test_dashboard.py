@@ -124,3 +124,23 @@ def test_dashboard_escapes_untrusted_category_label(tmp_path):
     html = _build_html(score_findings([match], profile), mode="interactive")
     assert "<img src=x onerror=alert(1)>" not in html
     assert "&lt;Img Src=X Onerror=Alert(1)&gt;" in html
+
+
+def test_dashboard_shows_note_for_reduced_severity(tmp_path):
+    profile = TargetProfile(name="Test")
+    finding = RawFinding(source_type=SourceType.GIT_PATCH, raw_text="password=hunter22", origin="repo/config.py", context="commit abc")
+    match = ScannedMatch(
+        finding=finding,
+        rule_id="generic_password",
+        category="credentials",
+        base_severity=5.0,
+        matched_text="password=hunter22",
+        entropy_score=1.0,
+        note="low-entropy human password",
+    )
+    scored = score_findings([match], profile)
+    output = tmp_path / "report.html"
+    render_dashboard(scored, output)
+    html = output.read_text(encoding="utf-8")
+    assert "low-entropy human password" in html
+    assert "Note:" in html

@@ -106,6 +106,7 @@ def _entry_html(index: int, s: ScoredFinding, mode: str) -> str:
 
     fix = remediation_for(s.match.rule_id, s.match.category)
     fix_html = f'<p class="entry-note entry-fix"><strong>How to fix:</strong> {_esc(fix)}</p>' if fix else ""
+    note_html = f'<p class="entry-note entry-note-why"><strong>Note:</strong> {_esc(s.match.note)}</p>' if s.match.note else ""
 
     return f"""
     <article class="entry" id="entry-{index:03d}">
@@ -129,6 +130,7 @@ def _entry_html(index: int, s: ScoredFinding, mode: str) -> str:
         </div>
 
         <p class="entry-note">{reason}</p>
+        {note_html}
         {fix_html}
       </div>
     </article>
